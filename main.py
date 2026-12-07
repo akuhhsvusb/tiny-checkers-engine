@@ -14,7 +14,7 @@ MIR=[IX[(7-x,7-y)] for x,y in XY]
 PM=[ord(c)-48 for c in "48846::68<<8:@@:>DD>DJJDRXXR0000"]
 PK=[ord(c)-48 for c in "0220266228822::22::2288226620220"]
 D={'b':(0,1),'w':(2,3)}
-TT={};N=0;BUD=20000;TO=TimeoutError
+TT={};N=0;BUD=12000;TO=TimeoutError
 def jumps(B,i,p,sd,path,out):
  for d in D.get(p,(0,1,2,3)):
   j=JP[i][d]
@@ -66,12 +66,29 @@ def ev(B):
   elif p=='w':s-=100+PM[MIR[i]]
   elif p=='W':s-=215+PK[MIR[i]]
  return s
+def qs(B,sd,a,b):
+ global N;N+=1
+ if N>=BUD:raise TO
+ cp=caps(B,sd)
+ if not cp:
+  v=ev(B)
+  return v if sd=='b' else -v
+ od='w' if sd=='b' else 'b';best=-10**9
+ for path in cp:
+  p0=B[path[0]];u=apply(B,path)
+  v=-qs(B,od,-b,-a)
+  undo(B,path,u,p0)
+  if v>best:best=v
+  if v>a:a=v
+  if a>=b:break
+ return best
 def search(B,sd,depth,a,b,ply,ncp):
  global N;N+=1
  if N>=BUD:raise TO
  if ncp>=40:return 0
+ if depth<=0:return qs(B,sd,a,b)
  key=(''.join(B),sd);tt=TT.get(key);tm=None
- if tt and depth>0:
+ if tt:
   if tt[0]>=depth:
    if tt[2]==0:return tt[1]
    if tt[2]==1:a=max(a,tt[1])
@@ -80,9 +97,6 @@ def search(B,sd,depth,a,b,ply,ncp):
   tm=tt[3]
  mv=gen(B,sd)
  if not mv:return -100000+ply
- if depth<=0 and abs(XY[mv[0][0]][0]-XY[mv[0][1]][0])!=2:
-  v=ev(B)
-  return v if sd=='b' else -v
  def score(m):
   s=10**7 if m==tm else 0
   for x,y in zip(m,m[1:]):
@@ -92,12 +106,12 @@ def search(B,sd,depth,a,b,ply,ncp):
  od='w' if sd=='b' else 'b';best=-10**9;bm=None;a0=a
  for path in mv:
   p0=B[path[0]];u=apply(B,path)
-  v=-search(B,od,depth-1 if depth>0 else 0,-b,-a,ply+1,0 if len(u) else ncp+1)
+  v=-search(B,od,depth-1,-b,-a,ply+1,0 if len(u) else ncp+1)
   undo(B,path,u,p0)
   if v>best:best=v;bm=path
   if v>a:a=v
   if a>=b:break
- if depth>0:TT[key]=(depth,best,0 if a0<best<b else 2 if best<=a0 else 1,bm)
+ TT[key]=(depth,best,0 if a0<best<b else 2 if best<=a0 else 1,bm)
  return best
 def nm(i):
  x,y=XY[i];return "abcdefgh"[x]+str(y+1)
